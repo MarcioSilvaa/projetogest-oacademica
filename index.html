@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>CoreSystem | Gestão Acadêmica</title>
+    <style>
+        :root { --primary: #6366f1; --bg: #f8fafc; --card: #ffffff; --text: #334155; --input-bg: #f1f5f9; --accent: #ec4899; }
+        body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', sans-serif; padding: 40px 20px; }
+        .container { max-width: 900px; margin: auto; background: var(--card); padding: 40px; border-radius: 20px; box-shadow: 0 4px 20px rgba(0,0,0,0.05); }
+        h2 { color: var(--primary); margin-top: 0; display: flex; align-items: center; gap: 10px; }
+        .titulo-secao { font-size: 0.9rem; color: var(--accent); text-transform: uppercase; margin-top: 30px; border-bottom: 1px solid #e2e8f0; padding-bottom: 10px; font-weight: bold; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; }
+        input, select { background: var(--input-bg); border: 2px solid transparent; padding: 12px; border-radius: 12px; width: 100%; box-sizing: border-box; }
+        input:focus { border-color: var(--primary); outline: none; }
+        button { background: var(--primary); color: #fff; border: none; padding: 14px; border-radius: 12px; cursor: pointer; font-weight: 600; margin-top: 10px; width: 100%; transition: 0.3s; }
+        button:hover { opacity: 0.9; }
+        #video { width: 100%; max-width: 300px; border-radius: 15px; background: #e2e8f0; margin-top: 10px; }
+        .card-aluno { border: 1px solid #e2e8f0; padding: 15px; border-radius: 10px; margin: 10px; display: inline-block; width: 150px; text-align: center; background: #fff; }
+        .card-aluno img { width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 3px solid var(--primary); }
+        .relatorio-box { background: #f8fafc; padding: 20px; border-radius: 15px; margin-top: 20px; border-left: 5px solid var(--primary); }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🎓 Gestão Acadêmica</h2>
+    <form id="alunoForm">
+        <div class="grid">
+            <input type="text" id="ra" placeholder="RA" required>
+            <input type="text" id="nome" placeholder="Nome Completo" required>
+            <input type="tel" id="telefone" placeholder="Telefone">
+            <select id="serie">
+                <option value="" disabled selected>Selecione a Série</option>
+                <option value="1º Ano Fundamental">1º Ano Fundamental</option>
+                <option value="2º Ano Fundamental">2º Ano Fundamental</option>
+                <option value="3º Ano Fundamental">3º Ano Fundamental</option>
+                <option value="4º Ano Fundamental">4º Ano Fundamental</option>
+                <option value="5º Ano Fundamental">5º Ano Fundamental</option>
+                <option value="6º Ano Fundamental">6º Ano Fundamental</option>
+                <option value="7º Ano Fundamental">7º Ano Fundamental</option>
+                <option value="8º Ano Fundamental">8º Ano Fundamental</option>
+                <option value="9º Ano Fundamental">9º Ano Fundamental</option>
+                <option value="1º Ano Colegial">1º Ano Colegial</option>
+                <option value="2º Ano Colegial">2º Ano Colegial</option>
+                <option value="3º Ano Colegial">3º Ano Colegial</option>
+            </select>
+        </div>
+
+        <div class="titulo-secao">Endereço</div>
+        <div class="grid">
+            <input type="text" id="cep" placeholder="CEP (00000000)" maxlength="8" onblur="buscarCEP(this.value)">
+            <input type="text" id="rua" placeholder="Rua" readonly>
+            <input type="text" id="numero" placeholder="Número">
+            <input type="text" id="bairro" placeholder="Bairro" readonly>
+            <input type="text" id="cidade" placeholder="Cidade" readonly>
+        </div>
+
+        <div class="titulo-secao">Foto do Aluno</div>
+        <video id="video" autoplay playsinline></video>
+        <button type="button" onclick="capturar()">Capturar Foto</button>
+        <canvas id="canvas" style="display:none"></canvas>
+
+        <div class="titulo-secao">Notas (0-10)</div>
+        <div class="grid">
+            <input type="number" id="matematica" placeholder="Matemática" step="0.1" min="0" max="10">
+            <input type="number" id="portugues" placeholder="Português" step="0.1" min="0" max="10">
+            <input type="number" id="ciencias" placeholder="Ciências" step="0.1" min="0" max="10">
+            <input type="number" id="historia" placeholder="História" step="0.1" min="0" max="10">
+            <input type="number" id="geografia" placeholder="Geografia" step="0.1" min="0" max="10">
+            <input type="number" id="ingles" placeholder="Inglês" step="0.1" min="0" max="10">
+            <input type="number" id="artes" placeholder="Artes" step="0.1" min="0" max="10">
+            <input type="number" id="edfisica" placeholder="Ed. Física" step="0.1" min="0" max="10">
+            <input type="number" id="informatica" placeholder="Informática" step="0.1" min="0" max="10">
+        </div>
+
+        <div style="display: flex; gap: 10px;">
+            <button type="button" onclick="salvarAluno()">Salvar Aluno</button>
+            <button type="button" onclick="gerarRelatorioGeral()" style="background: #10b981;">Relatório da Turma</button>
+        </div>
+    </form>
+
+    <div id="resultado"></div>
+    <h3>Carômetro da Turma</h3>
+    <div id="carometro"></div>
+</div>
+
+<script>
+    const video = document.getElementById('video');
+    const canvas = document.getElementById('canvas');
+    let fotoData = null;
+    let listaAlunos = [];
+
+    navigator.mediaDevices.getUserMedia({ video: true }).then(stream => video.srcObject = stream);
+
+    async function buscarCEP(cep) {
+        const cepLimpo = cep.replace(/\D/g, '');
+        if(cepLimpo.length !== 8) return;
+        try {
+            const res = await fetch(`https://viacep.com.br/ws/${cepLimpo}/json/`);
+            const data = await res.json();
+            if(!data.erro) {
+                document.getElementById('rua').value = data.logradouro;
+                document.getElementById('bairro').value = data.bairro;
+                document.getElementById('cidade').value = data.localidade;
+            }
+        } catch(e) { console.error("Erro ao buscar CEP"); }
+    }
+
+    function capturar() {
+        canvas.width = 300; canvas.height = 300;
+        canvas.getContext('2d').drawImage(video, 0, 0, 300, 300);
+        fotoData = canvas.toDataURL('image/png');
+        alert("Foto capturada!");
+    }
+
+    function salvarAluno() {
+        const aluno = {
+            nome: document.getElementById('nome').value,
+            ra: document.getElementById('ra').value,
+            serie: document.getElementById('serie').value,
+            rua: document.getElementById('rua').value,
+            num: document.getElementById('numero').value,
+            notas: {
+                Matemática: parseFloat(document.getElementById('matematica').value) || 0,
+                Português: parseFloat(document.getElementById('portugues').value) || 0,
+                Ciências: parseFloat(document.getElementById('ciencias').value) || 0,
+                História: parseFloat(document.getElementById('historia').value) || 0,
+                Geografia: parseFloat(document.getElementById('geografia').value) || 0,
+                Inglês: parseFloat(document.getElementById('ingles').value) || 0,
+                Artes: parseFloat(document.getElementById('artes').value) || 0,
+                "Ed. Física": parseFloat(document.getElementById('edfisica').value) || 0,
+                Informática: parseFloat(document.getElementById('informatica').value) || 0
+            },
+            foto: fotoData
+        };
+        listaAlunos.push(aluno);
+        exibirRelatorioIndividual(aluno);
+        renderizarCarometro();
+    }
+
+    function exibirRelatorioIndividual(aluno) {
+        const notas = aluno.notas;
+        const valores = Object.values(notas);
+        const media = valores.reduce((a, b) => a + b) / valores.length;
+        
+        let htmlNotas = "";
+        for(let n in notas) htmlNotas += `${n}: ${notas[n]} | `;
+
+        document.getElementById('resultado').innerHTML = `
+            <div class="relatorio-box">
+                <h3>Relatório: ${aluno.nome}</h3>
+                <p><strong>RA:</strong> ${aluno.ra} | <strong>Série:</strong> ${aluno.serie}</p>
+                <p><strong>Endereço:</strong> ${aluno.rua}, ${aluno.num}</p>
+                <p><strong>Notas:</strong> ${htmlNotas}</p>
+                <p><strong>Média Final:</strong> ${media.toFixed(2)} - <strong>${media >= 7 ? 'APROVADO' : 'RECUPERAÇÃO'}</strong></p>
+            </div>
+        `;
+    }
+
+    function gerarRelatorioGeral() {
+        let html = "<h3>Relatório Geral da Turma</h3>";
+        listaAlunos.forEach(a => {
+            const media = Object.values(a.notas).reduce((a, b) => a + b) / 9;
+            html += `<p>${a.nome} (${a.serie}): Média <strong>${media.toFixed(2)}</strong></p>`;
+        });
+        document.getElementById('resultado').innerHTML = html;
+    }
+
+    function renderizarCarometro() {
+        const c = document.getElementById('carometro');
+        c.innerHTML = "";
+        listaAlunos.forEach(a => {
+            c.innerHTML += `
+                <div class="card-aluno">
+                    <img src="${a.foto || 'https://via.placeholder.com/100'}">
+                    <p style="font-size:0.8rem">${a.nome}</p>
+                </div>
+            `;
+        });
+    }
+</script>
+</body>
+</html>
